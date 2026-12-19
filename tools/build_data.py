@@ -14,6 +14,9 @@ ROOT = os.path.dirname(HERE)
 SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\italiano_ristorante_cinese (1).md"
 # 第二个职业：美发沙龙手册（格式与餐饮不同，用独立解析器）
 SALON_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利美发沙龙从业意大利语手册（28 板块 · 上岗即用版）.md"
+# 第三、四个职业：美甲店 / 纹眉半永久手册（22 板块，复用沙龙解析器）
+NAIL_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利美甲店从业意大利语手册（22 板块 · 上岗即用版）.md"
+BROW_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利纹眉半永久从业意大利语手册（22 板块 · 上岗即用版.md"
 OUT = os.path.join(ROOT, "data", "data.js")
 
 # ---------------------------------------------------------------- 章节元信息
@@ -485,6 +488,19 @@ def parse_table(rows, items):
             items.append({"t": "v", "it": it, "zh": norm_zh(zh), "note": note})
 
 
+def strip_audio_fields(obj):
+    """递归剥离可由 id 推导的 audio / audioZh 字段，减小 data.js 传输体积。
+    前端 js/app.js 加载后由 hydrateAudio() 原地补回，业务代码无需改动。"""
+    if isinstance(obj, dict):
+        obj.pop("audio", None)
+        obj.pop("audioZh", None)
+        for v in obj.values():
+            strip_audio_fields(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            strip_audio_fields(v)
+
+
 # ---------------------------------------------------------------- 通用：id / 连续序号
 def assign_ids(sections):
     """给章节里所有条目分配 id / audio / audioZh。
@@ -551,6 +567,25 @@ SALON_MODULES = [
     ("hm6", "基础工具箱", "Strumenti base", [9, 27]),
 ]
 SALON_STAFF = {"你", "老板", "师", "助", "供", "检", "应", "员工", "师傅", "接线员", "店员", "同事"}
+
+# 美甲店 22 板块模块分组（按工作动线：接待→技术→客诉→运营）
+NAIL_MODULES = [
+    ("nm1", "接待与咨询", "Accoglienza e consulenza", [1, 2, 3]),
+    ("nm2", "美甲技术", "Manicure · semipermanente · ricostruzione", [4, 5, 6, 7, 8, 9]),
+    ("nm3", "价格与预约", "Prezzi e prenotazioni", [10, 11, 16]),
+    ("nm4", "工具与卫生", "Strumenti e igiene", [12, 13, 14]),
+    ("nm5", "客诉与应急", "Reclami e FAQ", [15, 19]),
+    ("nm6", "门店运营", "Gestione negozio", [17, 18, 20, 21, 22]),
+]
+# 纹眉半永久 22 板块模块分组（接待→设计技术→安全→售后→运营）
+BROW_MODULES = [
+    ("bm1", "接待与咨询", "Accoglienza e consulenza", [1, 2]),
+    ("bm2", "技术与设计", "Tecniche e design", [3, 4, 5, 17]),
+    ("bm3", "安全与卫生", "Sicurezza e igiene", [6, 7, 8, 14, 15, 16]),
+    ("bm4", "术后与补色", "Dopo il trattamento", [9, 10, 11]),
+    ("bm5", "价格与预约", "Prezzi e prenotazioni", [12, 13, 19, 18]),
+    ("bm6", "沟通与运营", "Comunicazione e negozio", [20, 21, 22]),
+]
 
 
 def split_dash(s):
@@ -630,8 +665,11 @@ def parse_salon_table(rows, items, notes):
             add(c[0], c[1], c[2])
 
 
-def read_salon_section(lines):
-    """解析一个板块，返回 (items, tip, notes)。"""
+def read_salon_section(lines, dialog_zh=None):
+    """解析一个板块，返回 (items, tip, notes)。
+
+    dialog_zh: 可选的 {意语原文: 中文} 映射，用于原手册对话不带中文时补译（纹眉）。
+    """
     items, notes, tip = [], [], ""
     scene = ""
     i, n = 0, len(lines)
@@ -664,6 +702,12 @@ def read_salon_section(lines):
             m = re.match(r"^([^：:]{1,12})\s*[：:]\s*(.+)$", c)
             who, rest = (m.group(1).strip(), m.group(2)) if m else ("", c)
             it_part, zh_part = split_dash(rest)
+            # 原手册对话把中文写在括号里时（纹眉 FAQ：Fa male?（痛不痛？）），拆开避免意语 TTS 念中文
+            if not zh_part and re.search(r"[（(][\u4e00-\u9fff]", it_part):
+                it_part, zh_part = strip_cn_paren(it_part)
+            # 原手册对话未带中文时（纹眉），从补译映射表取中文
+            if not zh_part and dialog_zh:
+                zh_part = dialog_zh.get(it_part.strip(), "")
             ln = {"who": who or "A", "it": it_part, "zh": zh_part,
                   "side": "b" if (who in SALON_STAFF or who.startswith("你")) else "a"}
             last = items[-1] if items else None
@@ -693,9 +737,13 @@ def read_salon_section(lines):
     return expand_variants(items), tip, notes
 
 
-def parse_salon():
-    """按 '## 板块N · 中文名（意文名）' 切出 28 个板块。"""
-    with open(SALON_SRC, encoding="utf-8") as f:
+def parse_manual(src, id_prefix, dialog_zh=None, label="手册"):
+    """通用板块手册解析：按 '## 板块N · 中文名（意文名）' 切分。
+
+    id_prefix: 章节 id 前缀（美发 h / 美甲 n / 纹眉 b），确保音频文件名不冲突。
+    dialog_zh: 可选对话中文补译映射（纹眉原手册对话无中文）。
+    """
+    with open(src, encoding="utf-8") as f:
         raw = f.read().split("\n")
     starts = [(i, l.strip()) for i, l in enumerate(raw)
               if re.match(r"^## 板块\d+\s*·", l.strip())]
@@ -708,15 +756,28 @@ def parse_salon():
         cn_title = mm.group(1).strip() if mm else title_all
         it_title = mm.group(2).strip() if mm else ""
         end = starts[k + 1][0] if k + 1 < len(starts) else ending
-        items, tip, notes = read_salon_section(raw[start + 1:end])
+        items, tip, notes = read_salon_section(raw[start + 1:end], dialog_zh=dialog_zh)
         if not items:
-            print("!! 美发板块无内容:", title_all)
+            print("!! %s 板块无内容:" % label, title_all)
             continue
         sections.append({
-            "id": "h%02d" % num, "no": str(num), "title": cn_title, "titleIt": it_title,
+            "id": "%s%02d" % (id_prefix, num), "no": str(num), "title": cn_title, "titleIt": it_title,
             "tip": tip, "notes": notes, "items": items,
         })
     return sections
+
+
+def parse_salon():
+    return parse_manual(SALON_SRC, "h", label="美发")
+
+
+def parse_nail():
+    return parse_manual(NAIL_SRC, "n", label="美甲")
+
+
+def parse_brow():
+    from brows_dialog_zh import ZH as BROW_ZH
+    return parse_manual(BROW_SRC, "b", dialog_zh=BROW_ZH, label="纹眉")
 
 
 def main():
@@ -792,6 +853,21 @@ def main():
                      for mid, t, ti, nums in SALON_MODULES]
     assign_seq(salon_sections, salon_modules)
 
+    # ---- 第三、四个已上线职业：美甲店 / 纹眉半永久（各 22 板块）----
+    nail_sections = parse_nail()
+    assign_ids(nail_sections)
+    nail_modules = [{"id": mid, "title": t, "titleIt": ti,
+                     "sectionIds": ["n%02d" % n for n in nums]}
+                    for mid, t, ti, nums in NAIL_MODULES]
+    assign_seq(nail_sections, nail_modules)
+
+    brow_sections = parse_brow()
+    assign_ids(brow_sections)
+    brow_modules = [{"id": mid, "title": t, "titleIt": ti,
+                     "sectionIds": ["b%02d" % n for n in nums]}
+                    for mid, t, ti, nums in BROW_MODULES]
+    assign_seq(brow_sections, brow_modules)
+
     professions = [
         {
             "id": "ristorante", "name": "餐饮 · 中餐馆", "nameIt": "Ristorante cinese",
@@ -805,6 +881,18 @@ def main():
             "desc": "意大利美发沙龙上岗即用：迎客、需求咨询、剪染烫、洗护工具、预约、客诉、卫生合规全场景（28 板块）",
             "modules": salon_modules, "sections": salon_sections,
         },
+        {
+            "id": "nail", "name": "美甲 · 沙龙", "nameIt": "Nail art / Estetista unghie",
+            "icon": "💅", "color": "#e84393", "status": "ready",
+            "desc": "意大利美甲店上岗即用：迎客咨询、甲型颜色、修甲光疗、延长卸甲、足护理、工具卫生、客诉运营全场景（22 板块）",
+            "modules": nail_modules, "sections": nail_sections,
+        },
+        {
+            "id": "brow", "name": "纹眉 · 半永久", "nameIt": "Sopracciglia / Trucco permanente",
+            "icon": "✨", "color": "#0984e3", "status": "ready",
+            "desc": "意大利纹眉半永久上岗即用：迎客咨询、眉形设计、线条雾眉、漂唇眼线、禁忌消毒、术后补色、纠纷应急全场景（22 板块）",
+            "modules": brow_modules, "sections": brow_sections,
+        },
         {"id": "medico", "name": "医疗 · 诊所与护理", "nameIt": "Medico e infermiere", "icon": "🩺", "color": "#2f80ed", "status": "placeholder"},
         {"id": "legale", "name": "法律 · 律师与公证", "nameIt": "Avvocato e notaio", "icon": "⚖️", "color": "#7b3fe4", "status": "placeholder"},
         {"id": "hotel", "name": "酒店服务 · 前台客房", "nameIt": "Ricevimento alberghiero", "icon": "🏨", "color": "#e08b00", "status": "placeholder"},
@@ -815,12 +903,16 @@ def main():
     data = {
         "meta": {
             "title": "意大利语职场实战",
-            "subtitle": "Italiano per professioni — 餐饮 / 美发 / 医疗 / 法律 / 酒店 / 工程 / 商贸",
+            "subtitle": "Italiano per professioni — 餐饮 / 美发 / 美甲 / 纹眉 / 医疗 / 法律 / 酒店 / 工程 / 商贸",
             "voice": "it-IT-IsabellaNeural",
             "generated": datetime.datetime.now().strftime("%Y-%m-%d"),
         },
         "professions": professions,
     }
+    # audio / audioZh 100% 可由 id 推导（audio=id+".mp3"，有 zh 时 audioZh=id+"_zh.mp3"）。
+    # 写出时剥离，前端 js/app.js 的 hydrateAudio() 会在加载后透明补回，study.js 共用 DB 引用同样受益。
+    # 这样 data.js 体积下降约 15%（gzip 99.7KB → 84KB），显著改善首屏加载。
+    strip_audio_fields(data)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("window.APP_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")

@@ -237,7 +237,8 @@ const T = 9000;   // 单次点击/等待上限，避免一处卡死拖垮整轮
   });
 
   await step('27-placeholder', async () => {
-    await clk('#profNav .pnav >> nth=2');
+    // 按 id 精确定位占位职业，避免职业数量增加后索引变化（原 nth=2 曾是医疗）
+    await clk('#profNav [data-p="medico"]');
     await page.waitForTimeout(300);
     if (!(await state()).home) throw new Error('占位职业不该跳走');
   });

@@ -60,8 +60,19 @@ def tts_text(t):
     return re.sub(r"\s+", " ", t).strip()
 
 
+def _an(o):
+    """取意语音频文件名：优先用已有字段，缺失时由 id 推导（兼容剥离后的 data.js）。"""
+    return o.get("audio") or (str(o.get("id", "")) + ".mp3")
+
+
+def _azn(o):
+    """取中文音频文件名：优先用已有字段，缺失时由 id 推导。"""
+    return o.get("audioZh") or (str(o.get("id", "")) + "_zh.mp3")
+
+
 def collect(db):
-    """产出 [(audio_filename, text, context)]，意语 + 中文（带 audioZh 的条目）都生成。"""
+    """产出 [(audio_filename, text, context)]，意语 + 中文（带 zh 的条目）都生成。
+    音频文件名统一从 id 推导，不依赖 data.js 里是否已剥离 audio/audioZh 字段。"""
     jobs = []
     for p in db["professions"]:
         if p.get("status") != "ready":
@@ -71,27 +82,27 @@ def collect(db):
                 if it.get("t") == "d":
                     for ln in it["lines"]:
                         if ln.get("it"):
-                            jobs.append((ln.get("audio", ""), ln["it"],
+                            jobs.append((_an(ln), ln["it"],
                                          "%s / %s" % (s["title"], ln.get("who", ""))))
-                        if ln.get("zh") and ln.get("audioZh"):
-                            jobs.append((ln["audioZh"], ln["zh"],
+                        if ln.get("zh"):
+                            jobs.append((_azn(ln), ln["zh"],
                                          "%s / %s · 中" % (s["title"], ln.get("who", ""))))
                 elif it.get("t") == "phone":
                     txt = "Numero %s. %s" % (it.get("num", ""), it.get("zh", ""))
-                    jobs.append((it.get("audio", ""), txt, s["title"]))
-                    if it.get("zh") and it.get("audioZh"):
-                        jobs.append((it["audioZh"], it["zh"], s["title"] + " · 中"))
+                    jobs.append((_an(it), txt, s["title"]))
+                    if it.get("zh"):
+                        jobs.append((_azn(it), it["zh"], s["title"] + " · 中"))
                 else:
                     if it.get("it"):
-                        jobs.append((it.get("audio", ""), it["it"], s["title"]))
-                    if it.get("zh") and it.get("audioZh"):
-                        jobs.append((it["audioZh"], it["zh"], s["title"] + " · 中"))
+                        jobs.append((_an(it), it["it"], s["title"]))
+                    if it.get("zh"):
+                        jobs.append((_azn(it), it["zh"], s["title"] + " · 中"))
             for b in s.get("blocks") or []:
                 for e in b["ex"]:
                     if e.get("it"):
-                        jobs.append((e.get("audio", ""), e["it"], "语法 " + s["title"]))
-                    if e.get("zh") and e.get("audioZh"):
-                        jobs.append((e["audioZh"], e["zh"], "语法 " + s["title"] + " · 中"))
+                        jobs.append((_an(e), e["it"], "语法 " + s["title"]))
+                    if e.get("zh"):
+                        jobs.append((_azn(e), e["zh"], "语法 " + s["title"] + " · 中"))
     return jobs
 
 

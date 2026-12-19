@@ -6,6 +6,7 @@
 <title>意大利语职场实战 · 按职业学 Italiano per professioni</title>
 <meta name="description" content="面向中文使用者的意大利语职业场景学习站：餐饮、美发、医疗、法律、酒店、工程、商贸，含词汇卡、选择、填空、情景模拟与学习进度统计。">
 <link rel="stylesheet" href="css/style.css">
+<link rel="preload" href="data/data.js" as="script" fetchpriority="high">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%87%AE%F0%9F%87%A9%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -50,7 +51,7 @@
         <div class="prog-mini-txt">总进度 <b id="sideProg">0%</b></div>
         <div class="bar"><span id="sideProgBar" style="width:0%"></span></div>
       </div>
-      <p class="side-note">全部发音（含学习练习）：edge-tts 女声 it-IT-IsabellaNeural<br>进度保存在本机浏览器</p>
+      <p class="side-note">进度保存在本机浏览器</p>
     </div>
   </aside>
   <div class="drawer-mask" id="drawerMask"></div>
@@ -147,8 +148,8 @@
   </div>
 </div>
 
-<script src="data/data.js"></script>
-<script src="js/app.js"></script>
-<script src="js/study.js"></script>
+<script defer src="data/data.js"></script>
+<script defer src="js/app.js"></script>
+<script defer src="js/study.js"></script>
 </body>
 </html>

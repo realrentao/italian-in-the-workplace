@@ -477,8 +477,14 @@ mark{background:color-mix(in srgb,var(--gold) 45%,transparent);color:inherit;bor
   .sidebar.open{transform:none}
   .drawer-mask.show{display:block;position:fixed;inset:var(--topbar-h) 0 0;background:rgba(15,20,26,.4);z-index:70}
   .chapter-nav{max-height:none}
-  .topbar{padding:0 10px;gap:8px}
-  .brand-txt em{display:none}
+  .topbar{padding:0 8px;gap:8px}
+  .brand{gap:0}
+  .brand-txt{display:none}            /* 手机端只留旗帜，给搜索框和按钮让位 */
+  .search-wrap{min-width:0;margin:0;padding:0 10px}
+  #searchInput{min-width:0;font-size:14px}
+  .top-actions{gap:4px}
+  .top-actions .icon-btn{width:32px;height:32px}
+  .it,.zh,.eit,.ezh,.dline .bub,.sec-tip,.sec-notes{overflow-wrap:anywhere}
   .hero{padding:18px;border-radius:14px}
   .hero h1{font-size:21px}
   .hc-ring{width:92px;height:92px}
@@ -514,4 +520,5 @@ mark{background:color-mix(in srgb,var(--gold) 45%,transparent);color:inherit;bor
 @media (max-width:420px){
   .search-wrap{padding:0 8px}
   #searchInput{font-size:13px}
+  .prof-grid{grid-template-columns:1fr}   /* 单列，避免卡片简介被挤成细条 */
 }
