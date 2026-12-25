@@ -17,6 +17,9 @@ SALON_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利美发沙龙从业
 # 第三、四个职业：美甲店 / 纹眉半永久手册（22 板块，复用沙龙解析器）
 NAIL_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利美甲店从业意大利语手册（22 板块 · 上岗即用版）.md"
 BROW_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利纹眉半永久从业意大利语手册（22 板块 · 上岗即用版.md"
+# 第五、六个职业：修补店 / 手机维修店手册（22 板块，复用沙龙解析器 + 对话中文补译）
+REPAIR_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利修补店从业意大利语手册（22 板块 · 上岗即用版）.md"
+PHONE_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利手机维修店从业意大利语手册（22 板块 · 上岗即用版.md"
 OUT = os.path.join(ROOT, "data", "data.js")
 
 # ---------------------------------------------------------------- 章节元信息
@@ -193,7 +196,8 @@ def split_cn_brackets(s):
 
 
 def clean_it(s):
-    return re.sub(r"\s+", " ", s.replace("**", "").replace("`", "")).strip()
+    return re.sub(r"\s+", " ", s.replace("**", "").replace("`", "")
+                  .replace("\\[", "[").replace("\\]", "]")).strip()
 
 
 def norm_zh(s):
@@ -586,6 +590,24 @@ BROW_MODULES = [
     ("bm5", "价格与预约", "Prezzi e prenotazioni", [12, 13, 19, 18]),
     ("bm6", "沟通与运营", "Comunicazione e negozio", [20, 21, 22]),
 ]
+# 修补店 22 板块模块分组（接待→改衣缝补→修鞋皮具箱包→面料洗染→工期价格→沟通运营）
+REPAIR_MODULES = [
+    ("rm1", "接待与接单", "Accoglienza e ordine", [1, 11, 17, 20]),
+    ("rm2", "改衣与缝补", "Modifiche e rammendo", [2, 3, 4, 12, 14]),
+    ("rm3", "修鞋与皮具箱包", "Calzoleria e pelle", [5, 6, 7]),
+    ("rm4", "面料与洗染", "Tessuti e lavaggio", [8, 15]),
+    ("rm5", "工期价格与取件", "Tempi, prezzi e ritiro", [9, 10, 16]),
+    ("rm6", "客诉与门店运营", "Reclami e negozio", [13, 18, 19, 21, 22]),
+]
+# 手机维修店 22 板块模块分组（接待→维修技术→报价保修→配件二手→沟通运营）
+PHONE_MODULES = [
+    ("pm1", "接待与诊断", "Accoglienza e diagnosi", [1, 11, 14]),
+    ("pm2", "维修技术", "Riparazioni", [2, 3, 4, 5, 6, 7, 9]),
+    ("pm3", "报价与保修凭证", "Preventivi e garanzia", [12, 13, 17]),
+    ("pm4", "配件与二手回收", "Accessori e usato", [8, 10, 16]),
+    ("pm5", "隐私与沟通安抚", "Privacy e comunicazione", [15, 18]),
+    ("pm6", "工具卫生与客诉", "Attrezzi, igiene e reclami", [19, 20, 21, 22]),
+]
 
 
 def split_dash(s):
@@ -702,10 +724,18 @@ def read_salon_section(lines, dialog_zh=None):
             m = re.match(r"^([^：:]{1,12})\s*[：:]\s*(.+)$", c)
             who, rest = (m.group(1).strip(), m.group(2)) if m else ("", c)
             it_part, zh_part = split_dash(rest)
+            # 无说话人、无破折号且中文为主的 > 行是说明文字（如手机维修板块21导语），不是对话
+            if not m and not zh_part and len(re.findall(r"[\u4e00-\u9fff]", it_part)) > 8:
+                notes.append(clean_it(it_part))
+                i += 1
+                continue
             # 原手册对话把中文写在括号里时（纹眉 FAQ：Fa male?（痛不痛？）），拆开避免意语 TTS 念中文
             if not zh_part and re.search(r"[（(][\u4e00-\u9fff]", it_part):
-                it_part, zh_part = strip_cn_paren(it_part)
-            # 原手册对话未带中文时（纹眉），从补译映射表取中文
+                it_part, paren_zh = strip_cn_paren(it_part)
+                # 括号里是语体注释而非翻译（如手机维修「对客仍用 Lei；同事内部用 tu」）时不当作中文
+                if not re.search(r"(Lei|tu|对客|敬体|简体|内部)", paren_zh):
+                    zh_part = paren_zh
+            # 原手册对话未带中文时（纹眉 / 修补店 / 手机维修店），从补译映射表取中文
             if not zh_part and dialog_zh:
                 zh_part = dialog_zh.get(it_part.strip(), "")
             ln = {"who": who or "A", "it": it_part, "zh": zh_part,
@@ -778,6 +808,16 @@ def parse_nail():
 def parse_brow():
     from brows_dialog_zh import ZH as BROW_ZH
     return parse_manual(BROW_SRC, "b", dialog_zh=BROW_ZH, label="纹眉")
+
+
+def parse_repair():
+    from dialog_zh_new import ZH_REPAIR
+    return parse_manual(REPAIR_SRC, "r", dialog_zh=ZH_REPAIR, label="修补店")
+
+
+def parse_phone():
+    from dialog_zh_new import ZH_PHONE
+    return parse_manual(PHONE_SRC, "t", dialog_zh=ZH_PHONE, label="手机维修店")
 
 
 def main():
@@ -868,6 +908,21 @@ def main():
                     for mid, t, ti, nums in BROW_MODULES]
     assign_seq(brow_sections, brow_modules)
 
+    # ---- 第五、六个已上线职业：修补店 / 手机维修店（各 22 板块）----
+    repair_sections = parse_repair()
+    assign_ids(repair_sections)
+    repair_modules = [{"id": mid, "title": t, "titleIt": ti,
+                       "sectionIds": ["r%02d" % n for n in nums]}
+                      for mid, t, ti, nums in REPAIR_MODULES]
+    assign_seq(repair_sections, repair_modules)
+
+    phone_sections = parse_phone()
+    assign_ids(phone_sections)
+    phone_modules = [{"id": mid, "title": t, "titleIt": ti,
+                      "sectionIds": ["t%02d" % n for n in nums]}
+                     for mid, t, ti, nums in PHONE_MODULES]
+    assign_seq(phone_sections, phone_modules)
+
     professions = [
         {
             "id": "ristorante", "name": "餐饮 · 中餐馆", "nameIt": "Ristorante cinese",
@@ -893,6 +948,18 @@ def main():
             "desc": "意大利纹眉半永久上岗即用：迎客咨询、眉形设计、线条雾眉、漂唇眼线、禁忌消毒、术后补色、纠纷应急全场景（22 板块）",
             "modules": brow_modules, "sections": brow_sections,
         },
+        {
+            "id": "riparazione", "name": "修补 · 衣物鞋包", "nameIt": "Sartoria e riparazioni",
+            "icon": "🧵", "color": "#d35400", "status": "ready",
+            "desc": "意大利修补店上岗即用：迎客接单、改衣缝补、拉链纽扣、修鞋皮具、箱包面料、洗染工期、报价取件、客诉应急全场景（22 板块）",
+            "modules": repair_modules, "sections": repair_sections,
+        },
+        {
+            "id": "telefonia", "name": "手机维修 · 数码", "nameIt": "Riparazione telefoni",
+            "icon": "📱", "color": "#00897b", "status": "ready",
+            "desc": "意大利手机维修店上岗即用：迎客诊断、换屏电池、进水摔坏、系统解锁、数据恢复、配件二手、报价保修、隐私客诉全场景（22 板块）",
+            "modules": phone_modules, "sections": phone_sections,
+        },
         {"id": "medico", "name": "医疗 · 诊所与护理", "nameIt": "Medico e infermiere", "icon": "🩺", "color": "#2f80ed", "status": "placeholder"},
         {"id": "legale", "name": "法律 · 律师与公证", "nameIt": "Avvocato e notaio", "icon": "⚖️", "color": "#7b3fe4", "status": "placeholder"},
         {"id": "hotel", "name": "酒店服务 · 前台客房", "nameIt": "Ricevimento alberghiero", "icon": "🏨", "color": "#e08b00", "status": "placeholder"},
@@ -903,7 +970,7 @@ def main():
     data = {
         "meta": {
             "title": "意大利语职场实战",
-            "subtitle": "Italiano per professioni — 餐饮 / 美发 / 美甲 / 纹眉 / 医疗 / 法律 / 酒店 / 工程 / 商贸",
+            "subtitle": "Italiano per professioni — 餐饮 / 美发 / 美甲 / 纹眉 / 修补 / 手机维修 / 医疗 / 法律 / 酒店 / 工程 / 商贸",
             "voice": "it-IT-IsabellaNeural",
             "generated": datetime.datetime.now().strftime("%Y-%m-%d"),
         },
@@ -932,7 +999,9 @@ def main():
         return v, p, d, g
 
     print(f"[OK] {OUT}")
-    for label, secs, mods in (("餐饮", sections, modules), ("美发", salon_sections, salon_modules)):
+    for label, secs, mods in (("餐饮", sections, modules), ("美发", salon_sections, salon_modules),
+                              ("美甲", nail_sections, nail_modules), ("纹眉", brow_sections, brow_modules),
+                              ("修补店", repair_sections, repair_modules), ("手机维修店", phone_sections, phone_modules)):
         v, p, d, g = stat(secs)
         print(f"  {label}: sections={len(secs)} vocab={v} phrase={p} dialoglines={d} grammarEx={g}")
         for m in mods:

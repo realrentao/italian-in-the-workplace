@@ -50,6 +50,7 @@ print("过小(<1.5KB):", len(tiny), tiny[:15])
 print("结果:", "全部完整" if not missing and not tiny else "有问题")
 
 # 统计磁盘上每职业前缀的音频数
-for pre, name in [("s", "餐饮"), ("h", "美发"), ("n", "美甲"), ("b", "纹眉")]:
+for pre, name in [("s", "餐饮"), ("h", "美发"), ("n", "美甲"), ("b", "纹眉"),
+                  ("r", "修补店"), ("t", "手机维修店")]:
     n = sum(1 for f in os.listdir(AUDIO) if f.startswith(pre) and f.endswith(".mp3"))
     print("  %s(%s): %d" % (name, pre, n))
