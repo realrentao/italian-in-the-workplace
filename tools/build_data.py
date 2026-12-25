@@ -14,6 +14,8 @@ ROOT = os.path.dirname(HERE)
 SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\italiano_ristorante_cinese (1).md"
 # 第二个职业：美发沙龙手册（格式与餐饮不同，用独立解析器）
 SALON_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利美发沙龙从业意大利语手册（28 板块 · 上岗即用版）.md"
+# 美发进阶实用补充（板块 29–33：高频单词 / 口语句子库 / 情景对话进阶 / 同事口语）
+SALON_EXTRA_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hair_extra.md")
 # 第三、四个职业：美甲店 / 纹眉半永久手册（22 板块，复用沙龙解析器）
 NAIL_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利美甲店从业意大利语手册（22 板块 · 上岗即用版）.md"
 BROW_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利纹眉半永久从业意大利语手册（22 板块 · 上岗即用版.md"
@@ -569,6 +571,7 @@ SALON_MODULES = [
     ("hm4", "预约与线上", "Prenotazioni e online", [10, 14, 23, 28]),
     ("hm5", "运营与合规", "Gestione e normative", [12, 21, 22, 24, 25, 26]),
     ("hm6", "基础工具箱", "Strumenti base", [9, 27]),
+    ("hm7", "进阶实用扩展", "Vocabolario e dialoghi extra", [29, 30, 31, 32, 33]),
 ]
 SALON_STAFF = {"你", "老板", "师", "助", "供", "检", "应", "员工", "师傅", "接线员", "店员", "同事"}
 
@@ -798,7 +801,10 @@ def parse_manual(src, id_prefix, dialog_zh=None, label="手册"):
 
 
 def parse_salon():
-    return parse_manual(SALON_SRC, "h", label="美发")
+    secs = parse_manual(SALON_SRC, "h", label="美发")
+    if os.path.exists(SALON_EXTRA_SRC):
+        secs += parse_manual(SALON_EXTRA_SRC, "h", label="美发补充")
+    return secs
 
 
 def parse_nail():
