@@ -22,6 +22,8 @@ BROW_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利纹眉半永久从�
 # 第五、六个职业：修补店 / 手机维修店手册（22 板块，复用沙龙解析器 + 对话中文补译）
 REPAIR_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利修补店从业意大利语手册（22 板块 · 上岗即用版）.md"
 PHONE_SRC = r"C:\Users\迪丽希斯\OneDrive\Desktop\意大利手机维修店从业意大利语手册（22 板块 · 上岗即用版.md"
+# 第七个职业：化妆行业（含外出跟妆）手册 26 板块，项目内副本（修正 3 处括号注释）
+MAKEUP_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "makeup_src.md")
 OUT = os.path.join(ROOT, "data", "data.js")
 
 # ---------------------------------------------------------------- 章节元信息
@@ -611,6 +613,16 @@ PHONE_MODULES = [
     ("pm5", "隐私与沟通安抚", "Privacy e comunicazione", [15, 18]),
     ("pm6", "工具卫生与客诉", "Attrezzi, igiene e reclami", [19, 20, 21, 22]),
 ]
+# 化妆行业（含外出跟妆）26 板块模块分组（接待咨询→妆面技术→工具产品→价格预约→上门新娘→运营合规）
+MAKEUP_MODULES = [
+    ("cm1", "接待与咨询", "Accoglienza e consulenza", [1, 2, 7, 23]),
+    ("cm2", "底妆与面部", "Incarnato, base e ritocco", [3, 5, 6, 8, 10]),
+    ("cm3", "眼妆、眉毛与卸妆", "Occhi, sopracciglia e strucco", [4, 9, 11]),
+    ("cm4", "工具、产品与卫生", "Pennelli, prodotti e igiene", [12, 13, 14]),
+    ("cm5", "价格与预约", "Prezzi e prenotazioni", [15, 16]),
+    ("cm6", "外出跟妆与新娘婚礼", "Trucco a domicilio e sposa", [17, 18]),
+    ("cm7", "拍摄隐私与运营应急", "Foto, privacy e gestione", [19, 20, 21, 22, 24, 25, 26]),
+]
 
 
 def split_dash(s):
@@ -826,6 +838,11 @@ def parse_phone():
     return parse_manual(PHONE_SRC, "t", dialog_zh=ZH_PHONE, label="手机维修店")
 
 
+def parse_makeup():
+    from makeup_dialog_zh import ZH_MAKEUP
+    return parse_manual(MAKEUP_SRC, "c", dialog_zh=ZH_MAKEUP, label="化妆")
+
+
 def main():
     with open(SRC, encoding="utf-8") as f:
         raw = f.read().split("\n")
@@ -929,6 +946,14 @@ def main():
                      for mid, t, ti, nums in PHONE_MODULES]
     assign_seq(phone_sections, phone_modules)
 
+    # ---- 第七个已上线职业：化妆行业（含外出跟妆），26 板块 ----
+    makeup_sections = parse_makeup()
+    assign_ids(makeup_sections)
+    makeup_modules = [{"id": mid, "title": t, "titleIt": ti,
+                       "sectionIds": ["c%02d" % n for n in nums]}
+                      for mid, t, ti, nums in MAKEUP_MODULES]
+    assign_seq(makeup_sections, makeup_modules)
+
     professions = [
         {
             "id": "ristorante", "name": "餐饮 · 中餐馆", "nameIt": "Ristorante cinese",
@@ -966,6 +991,12 @@ def main():
             "desc": "意大利手机维修店上岗即用：迎客诊断、换屏电池、进水摔坏、系统解锁、数据恢复、配件二手、报价保修、隐私客诉全场景（22 板块）",
             "modules": phone_modules, "sections": phone_sections,
         },
+        {
+            "id": "makeup", "name": "化妆 · 跟妆", "nameIt": "Trucco e trucco a domicilio",
+            "icon": "💄", "color": "#e91e63", "status": "ready",
+            "desc": "意大利化妆行业（含外出跟妆）上岗即用：迎客咨询、底妆眼妆唇妆、工具产品卫生、价格预约、上门跟妆、新娘婚礼全天、隐私客诉应急全场景（26 板块）",
+            "modules": makeup_modules, "sections": makeup_sections,
+        },
         {"id": "medico", "name": "医疗 · 诊所与护理", "nameIt": "Medico e infermiere", "icon": "🩺", "color": "#2f80ed", "status": "placeholder"},
         {"id": "legale", "name": "法律 · 律师与公证", "nameIt": "Avvocato e notaio", "icon": "⚖️", "color": "#7b3fe4", "status": "placeholder"},
         {"id": "hotel", "name": "酒店服务 · 前台客房", "nameIt": "Ricevimento alberghiero", "icon": "🏨", "color": "#e08b00", "status": "placeholder"},
@@ -976,7 +1007,7 @@ def main():
     data = {
         "meta": {
             "title": "意大利语职场实战",
-            "subtitle": "Italiano per professioni — 餐饮 / 美发 / 美甲 / 纹眉 / 修补 / 手机维修 / 医疗 / 法律 / 酒店 / 工程 / 商贸",
+            "subtitle": "Italiano per professioni — 餐饮 / 美发 / 美甲 / 纹眉 / 修补 / 手机维修 / 化妆 / 医疗 / 法律 / 酒店 / 工程 / 商贸",
             "voice": "it-IT-IsabellaNeural",
             "generated": datetime.datetime.now().strftime("%Y-%m-%d"),
         },
@@ -1007,7 +1038,8 @@ def main():
     print(f"[OK] {OUT}")
     for label, secs, mods in (("餐饮", sections, modules), ("美发", salon_sections, salon_modules),
                               ("美甲", nail_sections, nail_modules), ("纹眉", brow_sections, brow_modules),
-                              ("修补店", repair_sections, repair_modules), ("手机维修店", phone_sections, phone_modules)):
+                              ("修补店", repair_sections, repair_modules), ("手机维修店", phone_sections, phone_modules),
+                              ("化妆", makeup_sections, makeup_modules)):
         v, p, d, g = stat(secs)
         print(f"  {label}: sections={len(secs)} vocab={v} phrase={p} dialoglines={d} grammarEx={g}")
         for m in mods:
